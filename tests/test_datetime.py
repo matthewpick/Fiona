@@ -854,3 +854,44 @@ def test_property_setter_lookup(tmp_path):
         assert colxn.schema["properties"]["when"] == "date"
         feat = next(colxn)
         assert feat.properties["when"] == "2024-04-15"
+
+
+def test_date_field_followed_by_str_field(tmp_path):
+    """Regression test: date field should not cause parse_date() on the next field.
+    
+    See https://github.com/matthewpick/Fiona/issues - bug where property_setter_cache
+    used only val_type as key, causing wrong setter for subsequent fields with same
+    value type but different schema type.
+    """
+    schema = {
+        "geometry": "Polygon",
+        "properties": {
+            "Date": "date",
+            "Time": "str:10",
+        },
+    }
+    record = Feature.from_dict(
+        {
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)]],
+            },
+            "properties": {
+                "Date": "2026-03-02",
+                "Time": "18:00:00",
+            },
+        }
+    )
+    with fiona.open(
+        tmp_path / "test.shp",
+        "w",
+        driver="ESRI Shapefile",
+        crs="EPSG:4326",
+        schema=schema,
+    ) as layer:
+        layer.writerecords([record])
+
+    with fiona.open(tmp_path / "test.shp") as layer:
+        feat = next(iter(layer))
+        assert feat.properties["Date"] == "2026-03-02"
+        assert feat.properties["Time"] == "18:00:00"
