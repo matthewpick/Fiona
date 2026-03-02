@@ -763,8 +763,9 @@ cdef class OGRFeatureBuilder:
                 schema_type = session._schema_normalized_field_types[key]
                 val_type = type(value)
 
-                if val_type in self.property_setter_cache:
-                    setter = self.property_setter_cache[val_type]
+                cache_key = (schema_type, val_type)
+                if cache_key in self.property_setter_cache:
+                    setter = self.property_setter_cache[cache_key]
                 else:
                     for cls in val_type.mro():
                         fieldkey = (*FIELD_TYPES_MAP2[NAMED_FIELD_TYPES[schema_type]], cls.__name__)
@@ -773,7 +774,7 @@ cdef class OGRFeatureBuilder:
                         except KeyError:
                             continue
                         else:
-                            self.property_setter_cache[val_type] = setter
+                            self.property_setter_cache[cache_key] = setter
                             break
                     else:
                         log.warning("Skipping field because of invalid value: key=%r, value=%r", key, value)
